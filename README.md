@@ -60,12 +60,12 @@ The server does not silently switch to Mock Mode if the key is missing. Live ima
 
 ## How it is put together
 
-```mermaid
-flowchart LR
-  Browser[React + Vite UI] -->|HTTP + SSE| API[Express API]
-  API -->|Mock Mode| Mock[Deterministic fixtures]
-  API -->|Live Mode| Agent[fal Agent SDK]
-  API --> Shared[Shared request and snapshot types]
+```text
+Browser (React + Vite) <-- HTTP + SSE --> Express API
+                                           |-- Mock Mode --> deterministic fixtures
+                                           |-- Live Mode --> fal Agent SDK
+
+Shared TypeScript types define the browser/API contracts.
 ```
 
 | Area | Location | Responsibility |
