@@ -1,13 +1,14 @@
 # CREOVA — Phase 1 (Tier 1) Report
 
-> **Status:** Phase 1 Tier 1 verification and closure pass **complete** (zero-credit checks & both browser modes passed).
-> **Live generation (Test #12):** **`BLOCKED — Missing FAL_KEY`** (no `.env` file or `FAL_KEY` environment variable present).
-> **Cost & scope confirmation:** **Zero real fal API requests were made, zero fal credits were consumed, and Tier 2 has NOT started.**
+> **Status:** Phase 1 Tier 1 verification and closure pass **COMPLETE — ALL GATES PASSED** (zero-credit checks, both browser modes, credential audit, AND single live backend fal Agent SDK smoke test).
+> **Live generation (Test #12):** **`PASS`** (`2026-12-24T09:06:15.722Z` — `POST /api/chat` returned `202` in `1194 ms`, SSE streamed to `completed`/`finished`, real `image/png` artifact verified via `HEAD 200`, `1,074,014` bytes). Earlier 403 attempts are preserved in §9 as historical proof of live error mapping.
+> **Cost & scope confirmation:** **Exactly 1 live generation request succeeded (`retry: { maxRetries: 0 }`, zero retries/resubmissions). One paid image generation ran (`google/nano-banana-2.1`, ~1.02 MB PNG); exact USD charge was not queried. UI rendering of the live artifact was intentionally kept separate from this backend/API smoke test. Tier 2 has NOT started.**
+> **Reminder:** Switch `MOCK_AGENT=true` in local `.env` immediately after verification to protect the limited-credit key. *(Current `MOCK_AGENT` value: **not verified** — reading `.env` is prohibited.)*
 
 ### Status Legend
 - **Implemented & Verified:** Built and confirmed via `npm run verify` and/or real browser verification (`npm run dev`).
-- **Implemented — Not Live-Tested:** Wired to the real fal Agent SDK (`createFalClient().agent`) and type-checked, awaiting a valid `FAL_KEY`.
-- **Blocked:** Cannot execute until external credentials are provided (`FAL_KEY`).
+- **Implemented & Verified Live (Backend/API):** Live `create()`, `stream()`, artifact `HEAD 200`, and `403` error mapping confirmed via Test #12; live UI rendering of the generated PNG is tracked separately.
+- **Deferred / Not Live-Tested:** Capabilities or edge cases not exercised live in Phase 1 (e.g., `responses.answer()`, `fal.storage.upload()`, idempotency replay TTL, `urlExpiresAt` default TTL).
 - **Planned for Tier 2:** Explicitly deferred out of Phase 1 (not implemented).
 
 ---
@@ -19,19 +20,17 @@
   - Conversational studio UI opening directly into the workspace (no marketing landing page), static `Model: Auto` label, populate-only starter & follow-up chips, multi-turn `responseId`-keyed state, snapshot replacement, honest status pills, loading placeholder card, image card with expiry/error fallback, non-interactive `waiting_for_input` card, and zero dead Upload/Video/Animate controls.
   - Express + TypeScript backend with `/api/health`, `POST /api/chat` (`202 Accepted`), `GET /api/responses/:id/stream` (SSE), explicit `MOCK_AGENT=true` mode (2 static fixtures), missing-key HTTP `503` (never silent fallback), validation (`400`), rate limiting, and bounded single-process idempotency (`202` responses only).
   - Reproducible zero-credit verification script (`scripts/verify.mjs`, wired as `npm run verify`).
-- **Implemented — Not Live-Tested:**
-  - Live `agent.responses.create()` and `agent.responses.stream()` calls against `https://fal.ai/api/agent-v2/sdk`.
-  - Safe error normalization for live fal HTTP `401/403/409/429/5xx` payloads (`server/errors.ts`).
-- **Blocked:**
-  - **Test #12:** Live image-generation smoke test (`BLOCKED — Missing FAL_KEY`).
-- **Planned for Tier 2 (NOT started — 7-hr timebox; realistic effort 5.5–8.5 hrs):**
+- **Implemented & Verified Live (backend/API — Test #12):**
+  - Live `agent.responses.create()` (`202 Accepted` in `1194 ms`), `agent.responses.stream()` (full snapshot progression to `completed`/`finished` + `event: done`), automatic model routing (`google/nano-banana-2.1`), `v3b.fal.media` PNG artifact `HEAD 200` verification, and live `403` error mapping (`forbidden` & `access_denied_billing`).
+  - *(Note: Browser UI rendering of the live artifact was intentionally kept separate from this backend-only smoke test; UI rendering was verified in Mode A mock mode.)*
+- **Planned for Tier 2 (NOT started — 7-hr timebox; realistic effort 5.5–8.5 hrs; updated per hiring/HR email constraints):**
   1. Basic text-based agent questions & approvals (`responses.answer()`).
-  2. Second generation modality (video).
-  3. Active-thread persistence (`localStorage` + reconnect).
-  4. Image upload & image editing (`fal.storage.upload` / `input_image`).
-  5. Better progress & error recovery (`responses.cancel()`, richer operation labels).
-  6. Image-to-video workflow (*uploaded-image-to-video* depends on #4; *generated-image animation* via `fal.input_artifact` is independent).
-  7. Polished image cards & video player.
+  2. Active-thread persistence (`localStorage` + reconnect).
+  3. Image upload & image editing (`fal.storage.upload` / `input_image`, targeting allowlisted edit models only).
+  4. Better progress & error recovery (`responses.cancel()`, richer operation labels).
+  5. Polished image cards.
+  - **Deferred to V2 under provided-key constraints (original audit history preserved):** Video generation (original Tier 2 #2) and image-to-video (original Tier 2 #6) — the hiring/HR team confirmed **video models are NOT included with this key**, and an **image-only Version 1 is accepted**.
+  - **Credit conservation rule (hiring/HR email):** The provided key has **limited credits** — test conservatively with a few images first.
 
 *(Budget reference from `docs/technical-audit.md`: Tier 1 max 5 hrs · Tier 2 timebox 7 hrs · coding cutoff 12 hrs · deliverables reserve 2 hrs · overall max 14 hrs.)*
 
@@ -107,10 +106,17 @@ d:\assignment/
 
 ### Still Unverified (Live SDK Behavior)
 - Server-side `Idempotency-Key` replay guarantee and exact TTL on the Agent API (**Unverified**).
-- Whether `403 TOP_UP` is the universal Agent API credit-exhaustion response (**Unverified**).
-- Whether `fal.storage.upload()` is authorized under the `AGENT` permission preset alone (**Unverified** — Tier 2 #4).
-- Default CDN URL expiry duration when `url_expires_at` is omitted (**Unverified**).
-- End-to-end live behavior of `create()` / `stream()` against `https://fal.ai/api/agent-v2/sdk` (**Unverified — blocked on `FAL_KEY`**).
+- Whether `403 TOP_UP` vs. `"Account is locked"` is the universal Agent API credit-exhaustion response (**Partially observed:** Attempt 5 returned HTTP `403` `"Account is locked"`; universal behavior across accounts/tiers remains **Unverified**).
+- Whether `fal.storage.upload()` is authorized under the provided key / `AGENT`-only scope (**Unverified** — Tier 2 image upload/edit).
+- Default CDN URL expiry duration when `url_expires_at` is `null` / omitted (**Unverified** — Test #12 returned `urlExpiresAt: null`).
+- *(Resolved live: backend/API `create()` and `stream()` against `https://fal.ai/api/agent-v2/sdk` passed Test #12 — see §9. Live UI rendering of the generated PNG remains separate from that backend test.)*
+
+### Provided-Key Model Allowlist & Credit Constraints (Hiring/HR Team Email)
+- **Strict 6-model allowlist (use ONLY these six verbatim identifiers; no invented suffixes):**
+  - Text-to-image: `fal-ai/flux/schnell`, `fal-ai/flux/dev`, `google/nano-banana-2.1`, `openai/gpt-image-2`
+  - Image editing: `google/nano-banana-2.1/edit`, `openai/gpt-image-2/edit`
+- **Video models are NOT included** with this key; an **image-only Version 1 is accepted**.
+- **Limited credits:** Test conservatively with a few images first.
 
 ### Environment & Script Portability
 - **`.env` loading (`server/env.ts`):** Uses `import "dotenv/config"` (single mechanism, zero duplicate loaders). Does not overwrite already-set `process.env` variables.
@@ -138,15 +144,22 @@ d:\assignment/
 ## 5. Security & Git Hygiene
 
 - **Security & cost safeguards:** Server-only `FAL_KEY`, `retry: { maxRetries: 0 }` on `createFalClient()`, frontend submit lock + UUID `idempotencyKey`, populate-only prompt/follow-up chips, explicit `MOCK_AGENT=true` only, rate limit (`30 req / 10 min / IP` on `POST /api/chat`), `256kb` JSON cap, `2000` char prompt cap, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, `x-powered-by` disabled, safe error mapping without stack traces.
+- **Confidential provided-key rule (hiring/HR email):** Single-user, confidential key — must remain exclusively server-side as `FAL_KEY`, never shared, committed to the repository, or placed in browser code (including on any hosted deployment).
 - **No auth in Tier 1:** If deployed publicly with a live `FAL_KEY`, use a low prepaid balance / spend limit in fal Billing.
-- **Git hygiene checks (directly verified):**
-  - `.env` file present in repo root: **`False`**.
-  - `git check-ignore -v .env dist dist-server`:
-    - `.gitignore:9:.env	.env`
-    - `.gitignore:5:dist/	dist`
-    - `.gitignore:6:dist-server/	dist-server`
-  - `git ls-files`: *(empty — expected because no commit has been created yet)*.
-  - `git status --short`: Only intended project files untracked (`.env.example`, `.gitignore`, `README.md`, `docs/`, `index.html`, `package-lock.json`, `package.json`, `scripts/`, `server/`, `shared/`, `src/`, `tsconfig.json`, `tsconfig.server.json`, `vite.config.ts`). Zero `.env` or credential files.
+- **Git hygiene checks (directly verified read-only — no `.env` or `.env.example` contents read):**
+  - `git log -1 --oneline`: `d5a6faa Complete Phase 1 Tier 1 baseline`
+  - `git status --short`: ` M docs/phase-1-report.md`
+  - `.env` checks:
+    - Exists on disk (`Test-Path .env`): **`True`**
+    - Ignored (`git check-ignore -v .env dist dist-server`):
+      - `.gitignore:9:.env	.env`
+      - `.gitignore:5:dist/	dist`
+      - `.gitignore:6:dist-server/	dist-server`
+    - Tracked (`git ls-files -- .env`): *(empty — untracked)*
+  - `.env.example` checks (reported as three separate facts):
+    - (a) Exists on disk (`Test-Path .env.example`): **`True`**
+    - (b) Tracked vs. untracked (`git ls-files -- .env.example`): **`.env.example` (tracked)**
+    - (c) Uncommitted changes: `git status --short -- .env.example` *(empty)* · `git diff --stat -- .env.example` *(empty)* · `envExampleUnstagedExit=0` · `envExampleStagedExit=0` (both `0` = no diff)
 
 ---
 
@@ -200,7 +213,7 @@ Command executed: `npm run verify` (`node scripts/verify.mjs` — exit code `0`,
 | # | Check | Status | Details |
 |---:|---|---|---|
 | **1–11** | Install, builds, type checks, missing-key startup, `/api/health`, `503`, `400`, mock `202`/dedupe, SSE headers/snapshots/`waiting_for_input`/`done` | **PASS** | Covered by `npm run verify` (§6) and initial Phase 1 run. |
-| **12** | **Live image-generation smoke test** | **`BLOCKED — Missing FAL_KEY`** | No `.env` or `FAL_KEY` available. Zero real fal API calls made. *(Reconciled: initial draft mistakenly put idempotency unit checks at #12 and live generation at #14.)* |
+| **12** | **Live image-generation smoke test (backend/API)** | **`PASS`** | Single request accepted (`202` in `1194 ms`), streamed to `completed`/`finished`, real `google/nano-banana-2.1` PNG artifact verified via `HEAD 200` (`1,074,014` bytes). Zero retries. Earlier 403 attempts preserved in §9. |
 | **13** | **Client bundle credential audit (`dist/assets/*`)** | **PASS** | Exact 3 non-secret matches below; zero actual credentials found. |
 
 ### Exact Test #13 Matches (`dist/assets/*`)
@@ -213,18 +226,53 @@ These are all non-secret matches; **zero actual API keys, tokens, `Authorization
 
 ---
 
-## 9. Remaining Blocker
-- **Test #12 — Live image-generation smoke test:** **`BLOCKED — Missing FAL_KEY`**.
-- To unblock later, add a valid fal API key with the **`AGENT`** permission preset to a local `.env` (`MOCK_AGENT=false`), then run the single authorized smoke-test prompt:
-  `"Generate one minimalist square studio photo of a matte white ceramic coffee mug on a plain light gray background, soft daylight, no text"`
+## 9. Live Smoke Test Record (Test #12 — **PASS**)
 
----
+### Pre-Flight Inspection (Phase 1 & 2 — Zero API Calls)
+- **Credentials & env order:** `server/env.ts` runs `import "dotenv/config"` before any client use; `server/agentClient.ts` passes trimmed `process.env.FAL_KEY` explicitly to `createFalClient({ credentials: key, retry: { maxRetries: 0 } })` (bypassing `credentialsFromEnv` / `FAL_KEY_ID` / `FAL_KEY_SECRET` fallbacks) and recreates the client if the key changes. Shell `FAL_KEY`, `FAL_KEY_ID`, `FAL_KEY_SECRET` were all unset.
+- **`.env` metadata & ports:** `d:\assignment\.env` `LastWriteTimeUtc`: `2026-12-24 09:01:59` (never read); ports `3001` & `5173` free; `git status --short` showed `.env` absent and `.env.example` clean.
+- **Endpoint & retry verification (installed `@fal-ai/client@1.11.0-alpha.4`):** `src/agent/transport.js` targets `https://fal.ai/api/agent-v2/sdk${path}` with no `proxyUrl`/custom `fetch`/`requestMiddleware`. `retry: { maxRetries: 0 }` is honored by both `transport.js` (`attempt >= 0`) and `request.js` (`attempt <= 0`), so `responses.create()` executes **at most once**. Read-only `responses.stream()` keeps `maxReconnects: 3` (reconnects to existing ID only, never resubmits).
+- **Health check (fresh backend PID `12080`):** `GET http://127.0.0.1:3001/api/health` → **`200`** `{"ok":true,"mode":"live","falKeyConfigured":true}`.
+
+### Passing Live Backend Smoke Test (`2026-12-24T09:06:15.722Z`)
+- **Prompt:** `"Generate one minimalist square studio photo of a matte white ceramic coffee mug on a plain light gray background, soft daylight, no text"`
+- **Requests submitted:** **Exactly 1** (`idempotencyKey: 79ac3b06-42a3-4534-a7ae-fc59c716cb19`, `retry: { maxRetries: 0 }`, **0 retries / 0 resubmissions**).
+- **`POST /api/chat`:** HTTP **`202 Accepted`** in **`1194 ms`** (non-blocking):
+  - `responseId`: `resp_0903evfj366poh3jqp4r`
+  - `conversationId`: `s4jj3ctkak32o5f1m08r`
+  - `mode`: `"live"`, `deduplicated`: `false`
+- **SSE stream (`GET /api/responses/resp_0903evfj366poh3jqp4r/stream`):** HTTP **`200`**, `content-type: text/event-stream; charset=utf-8`, `cache-control: no-cache, no-transform`, `x-accel-buffering: no`.
+- **Snapshot transitions:**
+  1. `09:06:17.334Z` (`seq: 0`) — `status: "in_progress"`, `phase: "running"`, `operations: []`
+  2. `09:06:27.255Z` (`seq: 7`) — `status: "in_progress"`, `phase: "running"`, op `generation` / `google/nano-banana-2.1` (`queued`)
+  3. `09:06:28.380Z` (`seq: 8`) — `status: "in_progress"`, `phase: "running"`, op `google/nano-banana-2.1` (`in_progress`), `outputText` (224 chars): *"Your mug photo is queued and will appear above when it's done. I used Nano Banana 2.1 because Nano Banana 3, my usual pick for images, isn't available on your account. This may be a paid run, and I haven't checked the price."*
+  4. `09:06:46.914Z` (`seq: 9`) — `status: "completed"`, `phase: "finished"`, `terminal: true`, op `google/nano-banana-2.1` (`completed`), `1` image artifact.
+  5. `09:06:46.915Z` — `event: done`, stream closed cleanly (`sawDone: true`, `sawErrorEvent: false`).
+- **Sanitized JSON field shapes captured for Tier 2:**
+  - `response.id`: string (`resp_0903evfj366poh3jqp4r`)
+  - `response.fal.conversation_id` (mapped to `snapshot.conversationId`): string (`s4jj3ctkak32o5f1m08r`)
+  - `artifacts[0]`: `{ id: "dcme14sregj9t5ekvcfg", kind: "media", mediaType: "image", files: [{ role: "images.0", mimeType: "image/png", urlExpiresAt: null, urlHost: "v3b.fal.media" }] }`
+  - `urlExpiresAt`: **`null`** (no expiry timestamp returned on this response)
+  - Pixel dimensions: not present in snapshot/HEAD metadata (full image body was not downloaded, per lightweight `HEAD` check).
+- **Artifact accessibility check (`HEAD`, zero browser rendering, zero regeneration):**
+  - Target: `https://v3b.fal.media/files/b/0ab7b010/vHOvH0KkG2drGkaquRh98_fd4c12e9a4d34068b6eb9f5367d0f098.png` (no query string)
+  - Result: **`HTTP 200`**, `ok: true`, `Content-Type: image/png`, `Content-Length: 1074014` (~1.02 MB).
+- **Credits note:** Generation completed via `google/nano-banana-2.1` (exact USD cost was not returned in `ResponseSnapshot` and account balance was not separately queried).
+- **Separation of concerns:** Browser UI rendering of this live artifact was intentionally kept separate from this backend/API verification run.
+- **Safety reminder:** Switch `MOCK_AGENT=true` in local `.env` immediately after verification to avoid accidental spending on the limited-credit key.
+
+### Historical Failed Attempts & Verification Summary
+1. **Historical personal-account `403` attempts (proof of live error mapping — 0 retries, no response IDs created):**
+   - Attempts 1–4 (`2026-12-23T21:35:09.000Z`, `21:41:45.853Z`, `21:54:34.931Z`, `21:55:46.867Z`; personal key without `AGENT` preset — note Attempt 4 occurred with `.env` write time unchanged at `21:54:12Z`): HTTP `403` `"This API key requires the AGENT preset permissions"` → mapped live to `{ status: 403, code: "forbidden" }`.
+   - Attempt 5 (`2026-12-23T22:00:49.403Z`, key preset **`pending developer confirmation`** — not assumed to be `"AGENT preset"` or `"Full access"`): HTTP `403` `"Account is locked"` → mapped live to `{ status: 403, code: "access_denied_billing" }` *(confirms Agent API returned `"Account is locked"`, not `"User is locked. Reason: TOP_UP."`)*.
+2. **Passing live smoke test (Test #12):** Company-provided limited-credit `FAL_KEY` (`2026-12-24T09:06:15.722Z`) — `1` submission, `0` retries, routed automatically to `google/nano-banana-2.1` (on the hiring/HR 6-model allowlist), `HEAD 200` PNG artifact (`1,074,014` bytes).
+3. **Current verified SDK integration:** Live backend/API `create()`, `stream()`, and `403` error mapping are verified; live UI rendering of the generated PNG is tracked separately from this backend test.
 
 ## 10. Final Phase 1 Closure Status
-- **Phase 1 Tier 1 verification is complete.**
-- **`npm run verify`:** **PASS** (all 6/6 sections).
-- **Browser verification:** **Mode A PASS (11/11)** · **Mode B PASS**.
-- **Test #12 (Live fal image generation):** **`BLOCKED — Missing FAL_KEY`**.
-- **Test #13 (Client bundle credential audit):** **PASS** (3 non-secret matches; zero credentials).
-- **Zero real fal API requests were made and zero fal credits were consumed.**
+- **Phase 1 Tier 1:** **COMPLETE — ALL GATES PASSED**.
+  - Zero-credit suite (`npm run verify`): **PASS (6/6)**.
+  - Browser verification: **Mode A PASS (11/11)** · **Mode B PASS**.
+  - Test #12 (Live fal Agent SDK backend/API smoke test): **PASS** (1 request, 0 retries, `HEAD 200` PNG artifact verified).
+  - Test #13 (Client bundle credential audit): **PASS** (3 non-secret matches; zero credentials).
+- **Remaining follow-up (optional, before Tier 2):** Switch `MOCK_AGENT=true` in `.env` immediately. UI rendering of a live artifact was intentionally deferred from this backend test.
 - **Tier 2 has NOT started.**

@@ -63,7 +63,7 @@ function makeMockSnapshot(id, status, phase, seq, terminal, waitingForInput) {
 // -----------------------------------------------------------------------------
 // 1. Build & Type Checks
 // -----------------------------------------------------------------------------
-console.log("=== [1/6] Type checks & builds ===");
+console.log("=== [1/7] Type checks & builds ===");
 runNpm("run typecheck:web");
 runNpm("run typecheck:server");
 runNpm("run build:web");
@@ -72,7 +72,7 @@ runNpm("run build:server");
 // -----------------------------------------------------------------------------
 // 2. SDK pin & script portability checks
 // -----------------------------------------------------------------------------
-console.log("\n=== [2/6] SDK pin & script portability ===");
+console.log("\n=== [2/7] SDK pin & script portability ===");
 const pkg = JSON.parse(fs.readFileSync("package.json", "utf8"));
 const lock = JSON.parse(fs.readFileSync("package-lock.json", "utf8"));
 assert.equal(
@@ -101,7 +101,7 @@ console.log("PASS: exact @fal-ai/client@1.11.0-alpha.4 pin & portable scripts");
 // -----------------------------------------------------------------------------
 // 3. .env loading behavior (isolated temp dir; never touches repo .env)
 // -----------------------------------------------------------------------------
-console.log("\n=== [3/6] dotenv loading behavior (isolated temp dir) ===");
+console.log("\n=== [3/7] dotenv loading behavior (isolated temp dir) ===");
 const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "creova-dotenv-"));
 const dotenvUrl = new URL("../node_modules/dotenv/config.js", import.meta.url).href;
 try {
@@ -115,6 +115,8 @@ try {
   const envAbsent = { ...process.env };
   delete envAbsent.FAL_KEY;
   delete envAbsent.CREOVA_UNSET_KEY;
+  delete envAbsent.DOTENV_CONFIG_PATH;
+  delete envAbsent.DOTENV_CONFIG_OVERRIDE;
   const loadProbe = spawn(
     process.execPath,
     [
@@ -134,6 +136,8 @@ try {
   // Case B: FAL_KEY already set in process.env -> preserved (not overwritten by .env)
   const envPresent = { ...process.env, FAL_KEY: "explicit_env_value" };
   delete envPresent.CREOVA_UNSET_KEY;
+  delete envPresent.DOTENV_CONFIG_PATH;
+  delete envPresent.DOTENV_CONFIG_OVERRIDE;
   const preserveProbe = spawn(
     process.execPath,
     [
@@ -158,10 +162,26 @@ try {
 // -----------------------------------------------------------------------------
 // 4. Server API, Mock Mode & SSE checks (ephemeral ports)
 // -----------------------------------------------------------------------------
-console.log("\n=== [4/6] Live-no-key, validation, mock 202, idempotency & SSE ===");
+console.log("\n=== [4/7] Live-no-key, validation, mock 202, idempotency & SSE ===");
+const nonexistentDotenvPath = path.join(
+  os.tmpdir(),
+  `creova-verify-nonexistent-${process.pid}-${Date.now()}-${Math.random().toString(36).slice(2)}.env`
+);
+assert.equal(
+  fs.existsSync(nonexistentDotenvPath),
+  false,
+  "Nonexistent DOTENV_CONFIG_PATH must not exist on disk"
+);
+const baseServerEnv = {
+  ...process.env,
+  DOTENV_CONFIG_PATH: nonexistentDotenvPath,
+  FAL_KEY: "",
+};
+delete baseServerEnv.DOTENV_CONFIG_OVERRIDE;
+
 const livePort = await getFreePort();
 const liveProc = spawn(process.execPath, ["dist-server/server/index.js"], {
-  env: { ...process.env, PORT: String(livePort), MOCK_AGENT: "false", FAL_KEY: "" },
+  env: { ...baseServerEnv, PORT: String(livePort), MOCK_AGENT: "false" },
   stdio: ["ignore", "pipe", "pipe"],
 });
 let liveStderr = "";
@@ -169,7 +189,16 @@ liveProc.stderr.on("data", (d) => (liveStderr += d.toString()));
 
 try {
   const health = await waitForHealth(livePort);
-  assert.deepEqual(health, { ok: true, mode: "live", falKeyConfigured: false });
+  assert.equal(typeof health.serverInstanceId, "string");
+  assert.ok(health.serverInstanceId.trim().length > 0);
+  const { serverInstanceId: _liveInstId, ...healthRest } = health;
+  assert.deepEqual(healthRest, {
+    ok: true,
+    mode: "live",
+    falKeyConfigured: false,
+    liveEditEnabled: false,
+    mockEditEnabled: false,
+  });
   assert.equal(liveProc.exitCode, null, "Server must stay up without FAL_KEY");
 
   const r503 = await fetch(`http://127.0.0.1:${livePort}/api/chat`, {
@@ -210,13 +239,22 @@ try {
 
 const mockPort = await getFreePort();
 const mockProc = spawn(process.execPath, ["dist-server/server/index.js"], {
-  env: { ...process.env, PORT: String(mockPort), MOCK_AGENT: "true", FAL_KEY: "" },
+  env: { ...baseServerEnv, PORT: String(mockPort), MOCK_AGENT: "true" },
   stdio: ["ignore", "pipe", "pipe"],
 });
 
 try {
   const mHealth = await waitForHealth(mockPort);
-  assert.deepEqual(mHealth, { ok: true, mode: "mock", falKeyConfigured: false });
+  assert.equal(typeof mHealth.serverInstanceId, "string");
+  assert.ok(mHealth.serverInstanceId.trim().length > 0);
+  const { serverInstanceId: _mockInstId, ...mHealthRest } = mHealth;
+  assert.deepEqual(mHealthRest, {
+    ok: true,
+    mode: "mock",
+    falKeyConfigured: false,
+    liveEditEnabled: false,
+    mockEditEnabled: true,
+  });
 
   const idx = await fetch(`http://127.0.0.1:${mockPort}/`);
   assert.equal(idx.status, 200);
@@ -286,7 +324,7 @@ try {
 // -----------------------------------------------------------------------------
 // 5. AcceptedIdempotencyStore unit checks (errors, concurrency, TTL, eviction)
 // -----------------------------------------------------------------------------
-console.log("\n=== [5/6] AcceptedIdempotencyStore unit checks ===");
+console.log("\n=== [5/7] AcceptedIdempotencyStore unit checks ===");
 const { AcceptedIdempotencyStore } = await import(
   "../dist-server/server/idempotency.js"
 );
@@ -341,7 +379,7 @@ console.log("PASS: error non-caching, concurrent dedupe, eviction, TTL expiry");
 // -----------------------------------------------------------------------------
 // 6. Instrumented SSE lifecycle tests (Node 24 / Express 5 real HTTP)
 // -----------------------------------------------------------------------------
-console.log("\n=== [6/6] Instrumented SSE lifecycle tests ===");
+console.log("\n=== [6/7] Instrumented SSE lifecycle tests ===");
 const { runSseStream } = await import("../dist-server/server/routes/chat.js");
 
 const cancelCalls = { normal: 0, premature: 0 };
@@ -541,5 +579,11 @@ const cancelCalls = { normal: 0, premature: 0 };
     server.close();
   }
 }
+
+import { runSecurityScan, runSecurityScanSelfTests } from "./security-scan.mjs";
+
+console.log("\n=== [7/7] Frontend storage confinement & bundle security scan ===");
+runSecurityScanSelfTests();
+runSecurityScan();
 
 console.log("\nALL REPRODUCIBLE ZERO-CREDIT CHECKS PASSED");

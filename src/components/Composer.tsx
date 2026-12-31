@@ -39,7 +39,10 @@ export function Composer({
     <div className="border-t border-zinc-800/80 bg-[#0b0d10]/95 backdrop-blur-md">
       <div className="mx-auto max-w-4xl px-4 py-3 sm:px-6">
         {submitError && (
-          <div className="mb-2.5 flex items-start gap-2 rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-200">
+          <div
+            role="alert"
+            className="mb-2.5 flex items-start gap-2 rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-200"
+          >
             <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-rose-400" />
             <span>{submitError}</span>
           </div>
@@ -67,6 +70,7 @@ export function Composer({
         >
           <textarea
             rows={2}
+            aria-label="Image prompt"
             value={value}
             onChange={(e) => onChange(e.target.value)}
             onKeyDown={handleKeyDown}
@@ -91,7 +95,7 @@ export function Composer({
 
         <div className="mt-1.5 flex items-center justify-between px-1 text-[11px] text-zinc-500">
           <span>Enter to send · Shift+Enter for newline</span>
-          <span>Tier 1 · Image generation prototype</span>
+          <span>CREOVA · Image studio prototype</span>
         </div>
       </div>
     </div>
