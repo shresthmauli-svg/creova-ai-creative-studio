@@ -12,6 +12,7 @@
     "dev:server": "tsx watch server/index.ts",
     "build": "npm run build:web && npm run build:server",
     "build:web": "vite build",
+    "build:vercel": "npm run typecheck && vite build --config vite.vercel.config.ts",
     "build:server": "tsc -p tsconfig.server.json",
     "typecheck": "npm run typecheck:web && npm run typecheck:server",
     "typecheck:web": "tsc -p tsconfig.json --noEmit",
