@@ -92,7 +92,7 @@ On Windows PowerShell, use `npm.cmd` if the shell blocks `npm` scripts.
 The repository includes a Vercel Express entry point and a Vercel-specific Vite build. Vercel runs the Express API as a function and serves the generated frontend assets from `public/`. The first deployment should use Mock Mode; deployment has not yet been verified on a live Vercel project.
 
 1. In Vercel, choose **Add New → Project** and import `shresthmauli-svg/creova-ai-creative-studio`.
-2. Keep the **Root Directory** at the repository root. The checked-in `vercel.json` selects the **Express** framework preset and build command; leave those settings as detected.
+2. Keep the **Root Directory** at the repository root. The checked-in `vercel.json` selects the **Express** framework preset, `npm run build:vercel` build command, and `public` output directory. If Vercel shows editable overrides, use those exact values.
 3. Before deploying, add the environment variable `MOCK_AGENT` with value `true` for **Production**, **Preview**, and **Development**. Do not add `FAL_KEY` for this first deployment.
 4. Click **Deploy**. After it finishes, open the deployment URL and visit `/api/health`. Confirm that the JSON reports `"mode": "mock"` and `"falKeyConfigured": false`, then try a Mock Mode prompt in the app.
 
