@@ -89,7 +89,7 @@ On Windows PowerShell, use `npm.cmd` if the shell blocks `npm` scripts.
 
 ## Deploy on Vercel
 
-The repository includes a Vercel Express entry point and a Vercel-specific Vite build. Vercel runs the Express API as a function and serves the generated frontend assets from `public/`. The first deployment should use Mock Mode; deployment has not yet been verified on a live Vercel project.
+The repository includes a Vercel Express entry point and a Vercel-specific Vite build. Vercel runs the Express API as a function and serves the generated frontend assets from `public/`; the Express app also uses that folder as its frontend fallback when the local `dist/` folder is absent. The first deployment should use Mock Mode; deployment has not yet been verified on a live Vercel project.
 
 1. In Vercel, choose **Add New → Project** and import `shresthmauli-svg/creova-ai-creative-studio`.
 2. Keep the **Root Directory** at the repository root and use the **Express** framework preset with `npm run build:vercel` as the build command. Leave the Output Directory override disabled: the Express entry point is at the repository root, while the Vite build writes static files into `public/` for Vercel to serve.

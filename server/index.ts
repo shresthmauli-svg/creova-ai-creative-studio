@@ -40,13 +40,17 @@ export function createApp(
   app.use("/api", createChatRouter(routerOptions));
   app.use("/api", createEditRouter(editRouterOptions));
 
-  // Serve built Vite frontend when present (single deployable production server).
+  // Serve the normal local build from dist/, or the Vercel build from public/.
+  // Vercel bundles public/ with the Express function as a fallback for the SPA
+  // entry point while its static-file layer serves the same assets directly.
   const distDir = path.resolve(process.cwd(), "dist");
-  if (fs.existsSync(distDir)) {
-    app.use(express.static(distDir));
+  const vercelPublicDir = path.resolve(process.cwd(), "public");
+  const frontendDir = fs.existsSync(distDir) ? distDir : vercelPublicDir;
+  if (fs.existsSync(frontendDir)) {
+    app.use(express.static(frontendDir));
     app.use((req, res, next) => {
       if (req.method === "GET" && !req.path.startsWith("/api/")) {
-        res.sendFile(path.join(distDir, "index.html"));
+        res.sendFile(path.join(frontendDir, "index.html"));
         return;
       }
       next();
